@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Posts - MULATU PROFESSIONAL WEBSITE</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .page-box { max-width: 700px; margin: 24px auto; padding: 0 16px; }
+    .page-box h1 { color: #1e3a8a; text-align: center; margin-bottom: 16px; }
+    .new-post { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    .new-post label { display: block; margin: 8px 0 6px; font-weight: 600; }
+    .new-post select, .new-post textarea { box-sizing: border-box; width: 100%; padding: 12px; font-size: 16px; font-family: inherit; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+    .new-post button { width: 100%; margin-top: 14px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: #1d4ed8; border: none; border-radius: 10px; cursor: pointer; }
+    .new-post button:disabled { opacity: 0.6; }
+    .filter-row { margin-bottom: 14px; }
+    .filter-row select { box-sizing: border-box; width: 100%; padding: 12px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+    .post-card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); border-top: 4px solid #059669; }
+    .post-type { display: inline-block; padding: 4px 10px; font-size: 14px; font-weight: 700; color: #fff; background: #1d4ed8; border-radius: 20px; }
+    .post-author { margin: 8px 0 4px; color: #1e3a8a; font-weight: 700; }
+    .post-text { margin: 6px 0; white-space: pre-wrap; word-wrap: break-word; }
+    .post-time { color: #64748b; font-size: 14px; margin: 4px 0; }
+    .delete-btn { margin-top: 8px; padding: 8px 14px; font-size: 14px; font-weight: 700; color: #fff; background: #dc2626; border: none; border-radius: 8px; cursor: pointer; }
+    #message { text-align: center; margin: 14px 0; }
+    .nav-links { text-align: center; margin: 16px 0; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">MULATU <span>PROFESSIONAL</span> WEBSITE</a>
+  </header>
+
+  <main>
+    <div class="page-box">
+      <h1>Posts</h1>
+
+      <div class="new-post">
+        <label for="postType">Type</label>
+        <select id="postType">
+          <option value="gaaffii">Gaaffii (Question)</option>
+          <option value="garee">Garee qo'annoo (Study group)</option>
+          <option value="carraa">Carraa hojii (Job opportunity)</option>
+          <option value="pirojektii">Pirojektii (Project)</option>
+        </select>
+
+        <label for="postText">Your post</label>
+        <textarea id="postText" rows="4" maxlength="1000" placeholder="Write here..."></textarea>
+
+        <button id="postBtn" type="button">Publish</button>
+      </div>
+
+      <div class="filter-row">
+        <select id="filterType">
+          <option value="all">Show all types</option>
+          <option value="gaaffii">Gaaffii (Question)</option>
+          <option value="garee">Garee qo'annoo (Study group)</option>
+          <option value="carraa">Carraa hojii (Job opportunity)</option>
+          <option value="pirojektii">Pirojektii (Project)</option>
+        </select>
+      </div>
+
+      <p id="message" role="status">Loading...</p>
+      <div id="list"></div>
+
+      <p class="nav-links"><a href="students.html">Students</a> &nbsp;|&nbsp; <a href="connections.html">Connections</a> &nbsp;|&nbsp; <a href="profile.html">My Profile</a> &nbsp;|&nbsp; <a href="index.html">Home</a></p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script>
+    const LABELS = {
+      gaaffii: "Gaaffii (Question)",
+      garee: "Garee qo'annoo (Study group)",
+      carraa: "Carraa hojii (Job opportunity)",
+      pirojektii: "Pirojektii (Project)"
+    };
+
+    const list = document.getElementById("list");
+    const message = document.getElementById("message");
+    const postBtn = document.getElementById("postBtn");
+    const filterType = document.getElementById("filterType");
+    let me = null;
+
+    function show(text, color) {
+      message.textContent = text;
+      message.style.color = color || "black";
+    }
+
+    async function removePost(id) {
+      const { error } = await db.from("posts").delete().eq("id", id);
+      if (error) {
+        show("Error: " + error.message, "red");
+        return;
+      }
+      show("Post deleted.", "green");
+      load();
+    }
+
+    function render(posts, names) {
+      list.innerHTML = "";
+      if (!posts.length) {
+        show("No posts yet. Be the first to post.", "#475569");
+        return;
+      }
+
+      posts.forEach((p) => {
+        const card = document.createElement("div");
+        card.className = "post-card";
+
+        const badge = document.createElement("span");
+        badge.className = "post-type";
+        badge.textContent = LABELS[p.type] || p.type;
+        card.appendChild(badge);
+
+        const a = document.createElement("p");
+        a.className = "post-author";
+        a.textContent = names[p.author_id] || "Student";
+        card.appendChild(a);
+
+        const t = document.createElement("p");
+        t.className = "post-text";
+        t.textContent = p.text;
+        card.appendChild(t);
+
+        const time = document.createElement("p");
+        time.className = "post-time";
+        time.textContent = new Date(p.created_at).toLocaleString();
+        card.appendChild(time);
+
+        if (p.author_id === me) {
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "delete-btn";
+          del.textContent = "Delete";
+          del.addEventListener("click", () => removePost(p.id));
+          card.appendChild(del);
+        }
+
+        list.appendChild(card);
+      });
+    }
+
+    async function load() {
+      let query = db
+        .from("posts")
+        .select("id, author_id, type, text, created_at")
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      if (filterType.value !== "all") {
+        query = query.eq("type", filterType.value);
+      }
+
+      const { data: posts, error } = await query;
+      if (error) {
+        show("Error: " + error.message, "red");
+        return;
+      }
+
+      const authorIds = [...new Set((posts || []).map((p) => p.author_id))];
+      const names = {};
+      if (authorIds.length) {
+        const res = await db.from("profiles").select("id, username, full_name").in("id", authorIds);
+        (res.data || []).forEach((u) => {
+          names[u.id] = (u.full_name || u.username || "Student") + " (@" + (u.username || "") + ")";
+        });
+      }
+
+      if (!message.textContent.startsWith("Post")) show("", "black");
+      render(posts || [], names);
+    }
+
+    postBtn.addEventListener("click", async () => {
+      const text = document.getElementById("postText").value.trim();
+      const type = document.getElementById("postType").value;
+
+      if (!text) {
+        show("Please write something first.", "red");
+        return;
+      }
+
+      postBtn.disabled = true;
+      show("Publishing...", "#1e3a8a");
+
+      const { error } = await db.from("posts").insert({
+        author_id: me,
+        type: type,
+        text: text
+      });
+
+      postBtn.disabled = false;
+
+      if (error) {
+        show("Error: " + error.message, "red");
+        return;
+      }
+
+      document.getElementById("postText").value = "";
+      show("Post published.", "green");
+      load();
+    });
+
+    filterType.addEventListener("change", load);
+
+    async function init() {
+      const { data } = await db.auth.getSession();
+      if (!data.session) {
+        window.location.href = "login.html";
+        return;
+      }
+      me = data.session.user.id;
+      load();
+    }
+
+    init();
+  </script>
+</body>
+</html>
