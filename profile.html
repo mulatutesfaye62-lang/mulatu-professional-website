@@ -67,6 +67,7 @@
     const form = document.getElementById("profileForm");
     const message = document.getElementById("message");
     const saveBtn = document.getElementById("saveBtn");
+    const COLUMNS = "id, username, full_name, university, year, zone, skills, contact";
     let currentUser = null;
 
     function show(text, color) {
@@ -81,7 +82,7 @@
 
     function fill(p) {
       document.getElementById("username").value = p.username || "";
-      document.getElementById("email").value = p.email || currentUser.email || "";
+      document.getElementById("email").value = currentUser.email || "";
       document.getElementById("fullName").value = p.full_name || "";
       document.getElementById("university").value = p.university || "";
       document.getElementById("year").value = p.year || "";
@@ -100,7 +101,7 @@
 
       let { data: profile, error } = await db
         .from("profiles")
-        .select("*")
+        .select(COLUMNS)
         .eq("id", currentUser.id)
         .maybeSingle();
 
@@ -118,7 +119,7 @@
           email: currentUser.email,
           full_name: meta.full_name || ""
         };
-        const res = await db.from("profiles").insert(newProfile).select().single();
+        const res = await db.from("profiles").insert(newProfile).select(COLUMNS).single();
         if (res.error) {
           show("Could not create profile: " + res.error.message, "red");
           return;
