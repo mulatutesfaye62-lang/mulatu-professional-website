@@ -38,10 +38,10 @@
       <div class="new-post">
         <label for="postType">Type</label>
         <select id="postType">
-          <option value="gaaffii">Gaaffii (Question)</option>
-          <option value="garee">Garee qo'annoo (Study group)</option>
-          <option value="carraa">Carraa hojii (Job opportunity)</option>
-          <option value="pirojektii">Pirojektii (Project)</option>
+          <option value="question">Gaaffii (Question)</option>
+          <option value="study_group">Garee qo'annoo (Study group)</option>
+          <option value="job">Carraa hojii (Job opportunity)</option>
+          <option value="project">Pirojektii (Project)</option>
         </select>
 
         <label for="postText">Your post</label>
@@ -53,10 +53,10 @@
       <div class="filter-row">
         <select id="filterType">
           <option value="all">Show all types</option>
-          <option value="gaaffii">Gaaffii (Question)</option>
-          <option value="garee">Garee qo'annoo (Study group)</option>
-          <option value="carraa">Carraa hojii (Job opportunity)</option>
-          <option value="pirojektii">Pirojektii (Project)</option>
+          <option value="question">Gaaffii (Question)</option>
+          <option value="study_group">Garee qo'annoo (Study group)</option>
+          <option value="job">Carraa hojii (Job opportunity)</option>
+          <option value="project">Pirojektii (Project)</option>
         </select>
       </div>
 
@@ -71,10 +71,10 @@
   <script src="supabase.js"></script>
   <script>
     const LABELS = {
-      gaaffii: "Gaaffii (Question)",
-      garee: "Garee qo'annoo (Study group)",
-      carraa: "Carraa hojii (Job opportunity)",
-      pirojektii: "Pirojektii (Project)"
+      question: "Gaaffii (Question)",
+      study_group: "Garee qo'annoo (Study group)",
+      job: "Carraa hojii (Job opportunity)",
+      project: "Pirojektii (Project)"
     };
 
     const list = document.getElementById("list");
