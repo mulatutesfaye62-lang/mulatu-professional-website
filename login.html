@@ -6,11 +6,11 @@
   <title>Login - MULATU PROFESSIONAL WEBSITE</title>
   <link rel="stylesheet" href="style.css">
   <style>
-    .auth-box { max-width: 420px; margin: 30px auto; padding: 24px; background: #fff; border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+    .auth-box { max-width: 420px; margin: 30px auto; padding: 24px; background: #fff; border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
     .auth-box h1 { color: #1e3a8a; margin-bottom: 16px; text-align: center; }
     .auth-box label { display: block; margin: 12px 0 6px; font-weight: 600; }
     .auth-box input { box-sizing: border-box; width: 100%; padding: 14px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; }
-    .auth-box button { width: 100%; margin-top: 20px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: #1d4ed8; border: 0; border-radius: 10px; }
+    .auth-box button { width: 100%; margin-top: 20px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: #1d4ed8; border: none; border-radius: 10px; cursor: pointer; }
     .auth-box button:disabled { opacity: 0.6; }
     #message { margin-top: 14px; text-align: center; }
     .auth-link { margin-top: 16px; text-align: center; }
@@ -28,8 +28,8 @@
       <h1>Login</h1>
 
       <form id="loginForm">
-        <label for="email">Email</label>
-        <input id="email" type="email" required autocomplete="email">
+        <label for="identifier">Username or Email</label>
+        <input id="identifier" type="text" required autocomplete="username" autocapitalize="none">
 
         <label for="password">Password</label>
         <input id="password" type="password" required autocomplete="current-password">
@@ -67,6 +67,7 @@
       welcome.textContent = session ? "You are signed in as " + session.user.email : "";
     }
 
+    db.auth.getSession().then(({ data }) => render(data.session));
     db.auth.onAuthStateChange((event, session) => render(session));
 
     form.addEventListener("submit", async (event) => {
@@ -75,8 +76,20 @@
       show("Please wait...", "#1e3a8a");
 
       try {
+        let email = document.getElementById("identifier").value.trim();
+
+        if (!email.includes("@")) {
+          const { data, error: lookupError } = await db.rpc("email_for_username", { u: email });
+          if (lookupError || !data) {
+            show("Username not found.", "red");
+            button.disabled = false;
+            return;
+          }
+          email = data;
+        }
+
         const { error } = await db.auth.signInWithPassword({
-          email: document.getElementById("email").value.trim(),
+          email: email,
           password: document.getElementById("password").value
         });
 
