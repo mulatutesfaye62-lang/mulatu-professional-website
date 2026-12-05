@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register - MULATU PROFESSIONAL WEBSITE</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .auth-box { max-width: 420px; margin: 30px auto; padding: 24px; background: #fff; border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+    .auth-box h1 { color: #1e3a8a; margin-bottom: 16px; text-align: center; }
+    .auth-box label { display: block; margin: 12px 0 6px; font-weight: 600; }
+    .auth-box input { box-sizing: border-box; width: 100%; padding: 14px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; }
+    .auth-box button { width: 100%; margin-top: 20px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: #1d4ed8; border: 0; border-radius: 10px; }
+    .auth-box button:disabled { opacity: 0.6; }
+    #message { margin-top: 14px; text-align: center; }
+    .auth-link { margin-top: 16px; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">MULATU <span>PROFESSIONAL</span> WEBSITE</a>
+  </header>
+
+  <main>
+    <div class="auth-box">
+      <h1>Create account</h1>
+      <form id="registerForm">
+        <label for="fullName">Full name</label>
+        <input id="fullName" type="text" required maxlength="80" autocomplete="name">
+
+        <label for="username">Username (a-z, 0-9, _)</label>
+        <input id="username" type="text" required minlength="3" maxlength="30" autocapitalize="none" autocomplete="username">
+
+        <label for="email">Email</label>
+        <input id="email" type="email" required autocomplete="email">
+
+        <label for="password">Password (8 or more characters)</label>
+        <input id="password" type="password" required minlength="8" autocomplete="new-password">
+
+        <button id="submitBtn" type="submit">Register</button>
+      </form>
+      <p id="message" role="status"></p>
+      <p class="auth-link">Already have an account? <a href="login.html">Login</a></p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script>
+    const form = document.getElementById("registerForm");
+    const message = document.getElementById("message");
+    const button = document.getElementById("submitBtn");
+
+    function show(text, color) {
+      message.textContent = text;
+      message.style.color = color;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const fullName = document.getElementById("fullName").value.trim();
+      const username = document.getElementById("username").value.trim().toLowerCase();
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!/^[a-z0-9_]{3,30}$/.test(username)) {
+        show("Username: 3-30 letters, numbers or _ (no spaces).", "red");
+        return;
+      }
+
+      button.disabled = true;
+      show("Please wait...", "#1e3a8a");
+
+      try {
+        const { data, error } = await db.auth.signUp({
+          email: email,
+          password: password,
+          options: {
+            data: { username: username, full_name: fullName },
+            emailRedirectTo: window.location.origin + "/login.html"
+          }
+        });
+
+        if (error) {
+          show(error.message, "red");
+        } else if (data.session) {
+          show("Account created. You are signed in.", "green");
+          form.reset();
+        } else {
+          show("Check your email to confirm your account.", "green");
+          form.reset();
+        }
+      } catch (err) {
+        show("Network problem. Please try again.", "red");
+      }
+
+      button.disabled = false;
+    });
+  </script>
+</body>
+</html>
