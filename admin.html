@@ -139,18 +139,19 @@
       list.innerHTML = "";
 
       const config = {
-        members: { table: "profiles", cols: "id, username, full_name, email, university, year, zone, skills, contact, created_at" },
         posts: { table: "posts", cols: "id, author_id, type, text, created_at" },
         groups: { table: "study_groups", cols: "id, owner_id, name, description, created_at" },
         jobs: { table: "jobs", cols: "id, author_id, title, company, kind, description, created_at" },
         projects: { table: "projects", cols: "id, owner_id, title, description, created_at" }
       }[view];
 
-      const { data, error } = await db
-        .from(config.table)
-        .select(config.cols)
-        .order("created_at", { ascending: false })
-        .limit(100);
+      const { data, error } = view === "members"
+        ? await db.rpc("admin_list_members")
+        : await db
+            .from(config.table)
+            .select(config.cols)
+            .order("created_at", { ascending: false })
+            .limit(100);
 
       if (error) {
         show("Error: " + error.message, "red");
