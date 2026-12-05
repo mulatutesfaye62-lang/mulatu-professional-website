@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - MULATU PROFESSIONAL WEBSITE</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .page-box { max-width: 700px; margin: 24px auto; padding: 0 16px; }
+    .page-box h1 { color: #1e3a8a; text-align: center; margin-bottom: 16px; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+    .stat { background: #fff; border-radius: 14px; padding: 14px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.08); border-top: 4px solid #059669; }
+    .stat .num { font-size: 28px; font-weight: 800; color: #1e3a8a; }
+    .stat .lbl { color: #64748b; font-size: 14px; }
+    .view-row { margin-bottom: 14px; }
+    .view-row select { box-sizing: border-box; width: 100%; padding: 12px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+    .item-card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); border-top: 4px solid #1d4ed8; }
+    .item-card h3 { color: #1e3a8a; margin: 0 0 6px; }
+    .item-card p { margin: 4px 0; white-space: pre-wrap; word-wrap: break-word; }
+    .item-by { color: #64748b; font-size: 14px; }
+    .delete-btn { margin-top: 8px; padding: 8px 14px; font-size: 14px; font-weight: 700; color: #fff; background: #dc2626; border: none; border-radius: 8px; cursor: pointer; }
+    #message { text-align: center; margin: 14px 0; }
+    .nav-links { text-align: center; margin: 16px 0; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">MULATU <span>PROFESSIONAL</span> WEBSITE</a>
+  </header>
+
+  <main>
+    <div class="page-box">
+      <h1>Admin Dashboard</h1>
+      <p id="message" role="status">Checking access...</p>
+
+      <div id="panel" hidden>
+        <div class="stats" id="stats"></div>
+
+        <div class="view-row">
+          <select id="viewSelect">
+            <option value="members">Members</option>
+            <option value="posts">Posts</option>
+            <option value="groups">Study groups</option>
+            <option value="jobs">Jobs and internships</option>
+            <option value="projects">Projects</option>
+          </select>
+        </div>
+
+        <div id="list"></div>
+      </div>
+
+      <p class="nav-links"><a href="students.html">Students</a> &nbsp;|&nbsp; <a href="posts.html">Posts</a> &nbsp;|&nbsp; <a href="index.html">Home</a></p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script>
+    const message = document.getElementById("message");
+    const panel = document.getElementById("panel");
+    const list = document.getElementById("list");
+    const viewSelect = document.getElementById("viewSelect");
+    let me = null;
+    let names = {};
+
+    function show(text, color) {
+      message.textContent = text;
+      message.style.color = color || "black";
+    }
+
+    function line(card, text, cls) {
+      if (!text) return;
+      const p = document.createElement("p");
+      if (cls) p.className = cls;
+      p.textContent = text;
+      card.appendChild(p);
+    }
+
+    async function loadStats() {
+      const tables = [
+        ["profiles", "Members"],
+        ["posts", "Posts"],
+        ["study_groups", "Groups"],
+        ["jobs", "Jobs"],
+        ["projects", "Projects"],
+        ["connections", "Connections"]
+      ];
+      const box = document.getElementById("stats");
+      box.innerHTML = "";
+      for (const t of tables) {
+        const res = await db.from(t[0]).select("id", { count: "exact", head: true });
+        const div = document.createElement("div");
+        div.className = "stat";
+        const num = document.createElement("div");
+        num.className = "num";
+        num.textContent = res.error ? "?" : String(res.count);
+        const lbl = document.createElement("div");
+        lbl.className = "lbl";
+        lbl.textContent = t[1];
+        div.appendChild(num);
+        div.appendChild(lbl);
+        box.appendChild(div);
+      }
+    }
+
+    async function loadNames() {
+      const res = await db.from("profiles").select("id, username, full_name");
+      names = {};
+      (res.data || []).forEach((u) => {
+        names[u.id] = (u.full_name || u.username || "Student") + " (@" + (u.username || "") + ")";
+      });
+    }
+
+    async function removeRow(table, id) {
+      if (!window.confirm("Delete this item? This cannot be undone.")) return;
+      const { error } = await db.from(table).delete().eq("id", id);
+      if (error) {
+        show("Error: " + error.message, "red");
+        return;
+      }
+      show("Deleted.", "green");
+      loadStats();
+      loadView();
+    }
+
+    function addDelete(card, table, id) {
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "delete-btn";
+      del.textContent = "Delete";
+      del.addEventListener("click", () => removeRow(table, id));
+      card.appendChild(del);
+    }
+
+    async function loadView() {
+      const view = viewSelect.value;
+      list.innerHTML = "";
+
+      const config = {
+        members: { table: "profiles", cols: "id, username, full_name, email, university, year, zone, skills, contact, created_at" },
+        posts: { table: "posts", cols: "id, author_id, type, text, created_at" },
+        groups: { table: "study_groups", cols: "id, owner_id, name, description, created_at" },
+        jobs: { table: "jobs", cols: "id, author_id, title, company, kind, description, created_at" },
+        projects: { table: "projects", cols: "id, owner_id, title, description, created_at" }
+      }[view];
+
+      const { data, error } = await db
+        .from(config.table)
+        .select(config.cols)
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      if (error) {
+        show("Error: " + error.message, "red");
+        return;
+      }
+      if (!data.length) {
+        line(list, "Nothing here yet.", "item-by");
+        return;
+      }
+
+      data.forEach((r) => {
+        const card = document.createElement("div");
+        card.className = "item-card";
+
+        if (view === "members") {
+          const h = document.createElement("h3");
+          h.textContent = (r.full_name || r.username || "Student");
+          card.appendChild(h);
+          line(card, "@" + (r.username || "") + "  |  " + (r.email || ""), "item-by");
+          line(card, [r.university, r.year ? "Year " + r.year : "", r.zone].filter(Boolean).join(" | "));
+          line(card, r.skills ? "Skills: " + r.skills : "");
+          line(card, r.contact ? "Contact: " + r.contact : "");
+        } else if (view === "posts") {
+          line(card, r.type, "item-by");
+          line(card, r.text);
+          line(card, "By " + (names[r.author_id] || "Student") + " on " + new Date(r.created_at).toLocaleString(), "item-by");
+          addDelete(card, "posts", r.id);
+        } else if (view === "groups") {
+          const h = document.createElement("h3");
+          h.textContent = r.name;
+          card.appendChild(h);
+          line(card, r.description);
+          line(card, "By " + (names[r.owner_id] || "Student") + " on " + new Date(r.created_at).toLocaleDateString(), "item-by");
+          addDelete(card, "study_groups", r.id);
+        } else if (view === "jobs") {
+          const h = document.createElement("h3");
+          h.textContent = r.title;
+          card.appendChild(h);
+          line(card, (r.kind || "") + (r.company ? " | " + r.company : ""), "item-by");
+          line(card, r.description);
+          line(card, "By " + (names[r.author_id] || "Student") + " on " + new Date(r.created_at).toLocaleDateString(), "item-by");
+          addDelete(card, "jobs", r.id);
+        } else {
+          const h = document.createElement("h3");
+          h.textContent = r.title;
+          card.appendChild(h);
+          line(card, r.description);
+          line(card, "By " + (names[r.owner_id] || "Student") + " on " + new Date(r.created_at).toLocaleDateString(), "item-by");
+          addDelete(card, "projects", r.id);
+        }
+
+        list.appendChild(card);
+      });
+    }
+
+    viewSelect.addEventListener("change", loadView);
+
+    async function init() {
+      const { data } = await db.auth.getSession();
+      if (!data.session) {
+        window.location.href = "login.html";
+        return;
+      }
+      me = data.session.user.id;
+
+      const adminRes = await db.from("admins").select("user_id").eq("user_id", me).maybeSingle();
+      if (adminRes.error || !adminRes.data) {
+        show("Access denied. Only administrators can open this page.", "red");
+        return;
+      }
+
+      show("", "black");
+      panel.hidden = false;
+      await loadNames();
+      loadStats();
+      loadView();
+    }
+
+    init();
+  </script>
+</body>
+</html>
