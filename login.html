@@ -30,8 +30,8 @@
       <h1>Login</h1>
 
       <form id="loginForm">
-        <label for="identifier">Username or Email</label>
-        <input id="identifier" type="text" required autocomplete="username" autocapitalize="none">
+        <label for="identifier">Email</label>
+        <input id="identifier" type="email" required autocomplete="email" autocapitalize="none">
 
         <label for="password">Password</label>
         <input id="password" type="password" required autocomplete="current-password">
@@ -86,17 +86,7 @@
       show("Please wait...", "#1e3a8a");
 
       try {
-        let email = document.getElementById("identifier").value.trim();
-
-        if (!email.includes("@")) {
-          const { data, error: lookupError } = await db.rpc("email_for_username", { u: email });
-          if (lookupError || !data) {
-            show("Username not found.", "red");
-            button.disabled = false;
-            return;
-          }
-          email = data;
-        }
+        const email = document.getElementById("identifier").value.trim();
 
         const { error } = await db.auth.signInWithPassword({
           email: email,
