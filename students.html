@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Students - MULATU PROFESSIONAL WEBSITE</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .page-box { max-width: 700px; margin: 24px auto; padding: 0 16px; }
+    .page-box h1 { color: #1e3a8a; text-align: center; margin-bottom: 16px; }
+    .search-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    .search-row input { box-sizing: border-box; flex: 1; padding: 14px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; }
+    .search-row button { padding: 14px 18px; font-size: 16px; font-weight: 700; color: #fff; background: #1d4ed8; border: none; border-radius: 10px; cursor: pointer; }
+    .student-card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); border-top: 4px solid #059669; }
+    .student-card h3 { color: #1e3a8a; margin: 0 0 4px; }
+    .student-card .user { color: #64748b; margin: 0 0 8px; }
+    .student-card p { margin: 4px 0; }
+    #message { text-align: center; margin: 14px 0; }
+    .nav-links { text-align: center; margin: 16px 0; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">MULATU <span>PROFESSIONAL</span> WEBSITE</a>
+  </header>
+
+  <main>
+    <div class="page-box">
+      <h1>Students</h1>
+
+      <div class="search-row">
+        <input id="searchInput" type="text" placeholder="Search name, university, skills, zone" autocapitalize="none">
+        <button id="searchBtn" type="button">Search</button>
+      </div>
+
+      <p id="message" role="status">Loading...</p>
+      <div id="list"></div>
+
+      <p class="nav-links"><a href="profile.html">My Profile</a> &nbsp;|&nbsp; <a href="index.html">Home</a></p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script>
+    const list = document.getElementById("list");
+    const message = document.getElementById("message");
+    const input = document.getElementById("searchInput");
+    const searchBtn = document.getElementById("searchBtn");
+
+    function show(text, color) {
+      message.textContent = text;
+      message.style.color = color || "black";
+    }
+
+    function addLine(card, label, value) {
+      if (!value) return;
+      const p = document.createElement("p");
+      const b = document.createElement("strong");
+      b.textContent = label + ": ";
+      p.appendChild(b);
+      p.appendChild(document.createTextNode(String(value)));
+      card.appendChild(p);
+    }
+
+    function render(rows) {
+      list.innerHTML = "";
+      if (!rows.length) {
+        show("No students found.", "#475569");
+        return;
+      }
+      show(rows.length + " student(s) found.", "#475569");
+
+      rows.forEach((s) => {
+        const card = document.createElement("div");
+        card.className = "student-card";
+
+        const h = document.createElement("h3");
+        h.textContent = s.full_name || s.username || "Student";
+        card.appendChild(h);
+
+        const u = document.createElement("p");
+        u.className = "user";
+        u.textContent = "@" + (s.username || "");
+        card.appendChild(u);
+
+        addLine(card, "University", s.university);
+        addLine(card, "Year", s.year);
+        addLine(card, "Zone", s.zone);
+        addLine(card, "Skills", s.skills);
+        addLine(card, "Contact", s.contact);
+
+        list.appendChild(card);
+      });
+    }
+
+    async function load(term) {
+      show("Loading...", "#1e3a8a");
+
+      let query = db
+        .from("profiles")
+        .select("id, username, full_name, university, year, zone, skills, contact")
+        .order("full_name", { ascending: true })
+        .limit(100);
+
+      const clean = (term || "").replace(/[,()%*\\]/g, " ").trim();
+      if (clean) {
+        const p = "%" + clean + "%";
+        query = query.or(
+          "full_name.ilike." + p +
+          ",username.ilike." + p +
+          ",university.ilike." + p +
+          ",skills.ilike." + p +
+          ",zone.ilike." + p
+        );
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        show("Error: " + error.message, "red");
+        return;
+      }
+      render(data || []);
+    }
+
+    async function init() {
+      const { data } = await db.auth.getSession();
+      if (!data.session) {
+        window.location.href = "login.html";
+        return;
+      }
+      load("");
+    }
+
+    searchBtn.addEventListener("click", () => load(input.value));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") load(input.value);
+    });
+
+    init();
+  </script>
+</body>
+</html>
