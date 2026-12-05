@@ -12,6 +12,8 @@
     .auth-box input { box-sizing: border-box; width: 100%; padding: 14px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; }
     .auth-box button { width: 100%; margin-top: 20px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: #1d4ed8; border: none; border-radius: 10px; cursor: pointer; }
     .auth-box button:disabled { opacity: 0.6; }
+    .auth-box .google-btn { color: #1f2937; background: #fff; border: 1px solid #cbd5e1; margin-top: 0; }
+    .divider { text-align: center; color: #64748b; margin: 18px 0 14px; }
     #message { margin-top: 14px; text-align: center; }
     .auth-link { margin-top: 16px; text-align: center; }
     [hidden] { display: none !important; }
@@ -37,6 +39,11 @@
         <button id="submitBtn" type="submit">Login</button>
       </form>
 
+      <div id="googleArea">
+        <p class="divider">or</p>
+        <button id="googleBtn" class="google-btn" type="button">Continue with Google</button>
+      </div>
+
       <div id="signedIn" hidden>
         <p id="welcome" class="auth-link"></p>
         <button id="logoutBtn" type="button">Logout</button>
@@ -51,6 +58,8 @@
   <script src="supabase.js"></script>
   <script>
     const form = document.getElementById("loginForm");
+    const googleArea = document.getElementById("googleArea");
+    const googleBtn = document.getElementById("googleBtn");
     const signedIn = document.getElementById("signedIn");
     const welcome = document.getElementById("welcome");
     const message = document.getElementById("message");
@@ -63,6 +72,7 @@
 
     function render(session) {
       form.hidden = !!session;
+      googleArea.hidden = !!session;
       signedIn.hidden = !session;
       welcome.textContent = session ? "You are signed in as " + session.user.email : "";
     }
@@ -104,6 +114,24 @@
       }
 
       button.disabled = false;
+    });
+
+    googleBtn.addEventListener("click", async () => {
+      googleBtn.disabled = true;
+      show("Opening Google...", "#1e3a8a");
+      try {
+        const { error } = await db.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo: window.location.origin + "/profile.html" }
+        });
+        if (error) {
+          show(error.message, "red");
+          googleBtn.disabled = false;
+        }
+      } catch (err) {
+        show("Network problem. Please try again.", "red");
+        googleBtn.disabled = false;
+      }
     });
 
     document.getElementById("logoutBtn").addEventListener("click", async () => {
