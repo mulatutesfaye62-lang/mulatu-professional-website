@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connections - MULATU PROFESSIONAL WEBSITE</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .page-box { max-width: 700px; margin: 24px auto; padding: 0 16px; }
+    .page-box h1 { color: #1e3a8a; text-align: center; margin-bottom: 16px; }
+    .page-box h2 { color: #1e3a8a; margin: 24px 0 10px; }
+    .person-card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); border-top: 4px solid #059669; }
+    .person-card h3 { color: #1e3a8a; margin: 0 0 4px; }
+    .person-card .user { color: #64748b; margin: 0 0 8px; }
+    .person-card p { margin: 4px 0; }
+    .btn-row { display: flex; gap: 10px; margin-top: 12px; }
+    .btn-row button { flex: 1; padding: 12px; font-size: 16px; font-weight: 700; color: #fff; border: none; border-radius: 10px; cursor: pointer; }
+    .btn-accept { background: #059669; }
+    .btn-reject { background: #dc2626; }
+    .btn-row button:disabled { background: #94a3b8; }
+    .empty { color: #64748b; text-align: center; padding: 8px 0; }
+    #message { text-align: center; margin: 14px 0; }
+    .nav-links { text-align: center; margin: 16px 0; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">MULATU <span>PROFESSIONAL</span> WEBSITE</a>
+  </header>
+
+  <main>
+    <div class="page-box">
+      <h1>Connections</h1>
+      <p id="message" role="status">Loading...</p>
+
+      <h2>Requests for you</h2>
+      <div id="incoming"></div>
+
+      <h2>Requests you sent</h2>
+      <div id="sent"></div>
+
+      <h2>Friends</h2>
+      <div id="friends"></div>
+
+      <p class="nav-links"><a href="students.html">Students</a> &nbsp;|&nbsp; <a href="profile.html">My Profile</a> &nbsp;|&nbsp; <a href="index.html">Home</a></p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script>
+    const message = document.getElementById("message");
+    let me = null;
+
+    function show(text, color) {
+      message.textContent = text;
+      message.style.color = color || "black";
+    }
+
+    function addLine(card, label, value) {
+      if (!value) return;
+      const p = document.createElement("p");
+      const b = document.createElement("strong");
+      b.textContent = label + ": ";
+      p.appendChild(b);
+      p.appendChild(document.createTextNode(String(value)));
+      card.appendChild(p);
+    }
+
+    function makeCard(person, showContact) {
+      const card = document.createElement("div");
+      card.className = "person-card";
+
+      const h = document.createElement("h3");
+      h.textContent = person.full_name || person.username || "Student";
+      card.appendChild(h);
+
+      const u = document.createElement("p");
+      u.className = "user";
+      u.textContent = "@" + (person.username || "");
+      card.appendChild(u);
+
+      addLine(card, "University", person.university);
+      addLine(card, "Year", person.year);
+      addLine(card, "Zone", person.zone);
+      addLine(card, "Skills", person.skills);
+      if (showContact) addLine(card, "Contact", person.contact);
+      return card;
+    }
+
+    function emptyText(container, text) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = text;
+      container.appendChild(p);
+    }
+
+    async function answer(linkId, accept, accBtn, rejBtn) {
+      accBtn.disabled = true;
+      rejBtn.disabled = true;
+      show("Please wait...", "#1e3a8a");
+
+      let result;
+      if (accept) {
+        result = await db.from("connections").update({ status: "accepted" }).eq("id", linkId);
+      } else {
+        result = await db.from("connections").delete().eq("id", linkId);
+      }
+
+      if (result.error) {
+        show("Error: " + result.error.message, "red");
+        accBtn.disabled = false;
+        rejBtn.disabled = false;
+        return;
+      }
+      show(accept ? "Request accepted." : "Request rejected.", "green");
+      load();
+    }
+
+    async function load() {
+      const { data: links, error } = await db
+        .from("connections")
+        .select("id, from_id, to_id, status")
+        .or("from_id.eq." + me + ",to_id.eq." + me);
+
+      if (error) {
+        show("Error: " + error.message, "red");
+        return;
+      }
+
+      const ids = [];
+      (links || []).forEach((l) => {
+        ids.push(l.from_id === me ? l.to_id : l.from_id);
+      });
+
+      let people = {};
+      if (ids.length) {
+        const res = await db
+          .from("profiles")
+          .select("id, username, full_name, university, year, zone, skills, contact")
+          .in("id", ids);
+        (res.data || []).forEach((p) => { people[p.id] = p; });
+      }
+
+      const incoming = document.getElementById("incoming");
+      const sent = document.getElementById("sent");
+      const friends = document.getElementById("friends");
+      incoming.innerHTML = "";
+      sent.innerHTML = "";
+      friends.innerHTML = "";
+
+      let nIn = 0, nSent = 0, nFr = 0;
+
+      (links || []).forEach((l) => {
+        const otherId = l.from_id === me ? l.to_id : l.from_id;
+        const person = people[otherId] || { username: "unknown" };
+
+        if (l.status === "accepted") {
+          friends.appendChild(makeCard(person, true));
+          nFr++;
+        } else if (l.to_id === me) {
+          const card = makeCard(person, false);
+          const row = document.createElement("div");
+          row.className = "btn-row";
+
+          const acc = document.createElement("button");
+          acc.type = "button";
+          acc.className = "btn-accept";
+          acc.textContent = "Accept";
+
+          const rej = document.createElement("button");
+          rej.type = "button";
+          rej.className = "btn-reject";
+          rej.textContent = "Reject";
+
+          acc.addEventListener("click", () => answer(l.id, true, acc, rej));
+          rej.addEventListener("click", () => answer(l.id, false, acc, rej));
+
+          row.appendChild(acc);
+          row.appendChild(rej);
+          card.appendChild(row);
+          incoming.appendChild(card);
+          nIn++;
+        } else {
+          const card = makeCard(person, false);
+          const t = document.createElement("p");
+          t.style.fontWeight = "700";
+          t.style.color = "#475569";
+          t.textContent = "Waiting for answer";
+          card.appendChild(t);
+          sent.appendChild(card);
+          nSent++;
+        }
+      });
+
+      if (!nIn) emptyText(incoming, "No new requests.");
+      if (!nSent) emptyText(sent, "No pending requests sent.");
+      if (!nFr) emptyText(friends, "No friends yet.");
+
+      if (!message.textContent.startsWith("Request")) show("", "black");
+    }
+
+    async function init() {
+      const { data } = await db.auth.getSession();
+      if (!data.session) {
+        window.location.href = "login.html";
+        return;
+      }
+      me = data.session.user.id;
+      load();
+    }
+
+    init();
+  </script>
+</body>
+</html>
