@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - MULATU PROFESSIONAL WEBSITE</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .auth-box { max-width: 420px; margin: 30px auto; padding: 24px; background: #fff; border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+    .auth-box h1 { color: #1e3a8a; margin-bottom: 16px; text-align: center; }
+    .auth-box label { display: block; margin: 12px 0 6px; font-weight: 600; }
+    .auth-box input { box-sizing: border-box; width: 100%; padding: 14px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; }
+    .auth-box button { width: 100%; margin-top: 20px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: #1d4ed8; border: 0; border-radius: 10px; }
+    .auth-box button:disabled { opacity: 0.6; }
+    #message { margin-top: 14px; text-align: center; }
+    .auth-link { margin-top: 16px; text-align: center; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">MULATU <span>PROFESSIONAL</span> WEBSITE</a>
+  </header>
+
+  <main>
+    <div class="auth-box">
+      <h1>Login</h1>
+
+      <form id="loginForm">
+        <label for="email">Email</label>
+        <input id="email" type="email" required autocomplete="email">
+
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password">
+
+        <button id="submitBtn" type="submit">Login</button>
+      </form>
+
+      <div id="signedIn" hidden>
+        <p id="welcome" class="auth-link"></p>
+        <button id="logoutBtn" type="button">Logout</button>
+      </div>
+
+      <p id="message" role="status"></p>
+      <p class="auth-link">New here? <a href="register.html">Create account</a></p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script>
+    const form = document.getElementById("loginForm");
+    const signedIn = document.getElementById("signedIn");
+    const welcome = document.getElementById("welcome");
+    const message = document.getElementById("message");
+    const button = document.getElementById("submitBtn");
+
+    function show(text, color) {
+      message.textContent = text;
+      message.style.color = color;
+    }
+
+    function render(session) {
+      form.hidden = !!session;
+      signedIn.hidden = !session;
+      welcome.textContent = session ? "You are signed in as " + session.user.email : "";
+    }
+
+    db.auth.onAuthStateChange((event, session) => render(session));
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      button.disabled = true;
+      show("Please wait...", "#1e3a8a");
+
+      try {
+        const { error } = await db.auth.signInWithPassword({
+          email: document.getElementById("email").value.trim(),
+          password: document.getElementById("password").value
+        });
+
+        if (error) {
+          show(error.message, "red");
+        } else {
+          show("Login successful.", "green");
+          form.reset();
+        }
+      } catch (err) {
+        show("Network problem. Please try again.", "red");
+      }
+
+      button.disabled = false;
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      const { error } = await db.auth.signOut();
+      show(error ? error.message : "You are logged out.", error ? "red" : "green");
+    });
+  </script>
+</body>
+</html>
