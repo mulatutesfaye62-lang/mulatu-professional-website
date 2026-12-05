@@ -15,6 +15,9 @@
     .student-card h3 { color: #1e3a8a; margin: 0 0 4px; }
     .student-card .user { color: #64748b; margin: 0 0 8px; }
     .student-card p { margin: 4px 0; }
+    .connect-btn { width: 100%; margin-top: 12px; padding: 12px; font-size: 16px; font-weight: 700; color: #fff; background: #059669; border: none; border-radius: 10px; cursor: pointer; }
+    .connect-btn:disabled { background: #94a3b8; }
+    .status-text { margin-top: 12px; font-weight: 700; color: #475569; }
     #message { text-align: center; margin: 14px 0; }
     .nav-links { text-align: center; margin: 16px 0; }
   </style>
@@ -37,7 +40,7 @@
       <p id="message" role="status">Loading...</p>
       <div id="list"></div>
 
-      <p class="nav-links"><a href="profile.html">My Profile</a> &nbsp;|&nbsp; <a href="index.html">Home</a></p>
+      <p class="nav-links"><a href="profile.html">My Profile</a> &nbsp;|&nbsp; <a href="connections.html">Connections</a> &nbsp;|&nbsp; <a href="index.html">Home</a></p>
     </div>
   </main>
 
@@ -48,6 +51,8 @@
     const message = document.getElementById("message");
     const input = document.getElementById("searchInput");
     const searchBtn = document.getElementById("searchBtn");
+    let me = null;
+    let links = [];
 
     function show(text, color) {
       message.textContent = text;
@@ -62,6 +67,45 @@
       p.appendChild(b);
       p.appendChild(document.createTextNode(String(value)));
       card.appendChild(p);
+    }
+
+    function linkWith(otherId) {
+      return links.find((l) =>
+        (l.from_id === me && l.to_id === otherId) ||
+        (l.to_id === me && l.from_id === otherId)
+      );
+    }
+
+    function addStatus(card, text) {
+      const t = document.createElement("p");
+      t.className = "status-text";
+      t.textContent = text;
+      card.appendChild(t);
+    }
+
+    function addConnect(card, student) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "connect-btn";
+      btn.textContent = "Send request";
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        btn.textContent = "Sending...";
+        const { error } = await db.from("connections").insert({
+          from_id: me,
+          to_id: student.id,
+          status: "pending"
+        });
+        if (error) {
+          btn.disabled = false;
+          btn.textContent = "Send request";
+          show("Error: " + error.message, "red");
+        } else {
+          btn.textContent = "Request sent";
+          show("Request sent.", "green");
+        }
+      });
+      card.appendChild(btn);
     }
 
     function render(rows) {
@@ -91,12 +135,30 @@
         addLine(card, "Skills", s.skills);
         addLine(card, "Contact", s.contact);
 
+        if (s.id === me) {
+          addStatus(card, "This is you");
+        } else {
+          const l = linkWith(s.id);
+          if (!l) {
+            addConnect(card, s);
+          } else if (l.status === "accepted") {
+            addStatus(card, "Friends");
+          } else if (l.from_id === me) {
+            addStatus(card, "Request sent (waiting)");
+          } else {
+            addStatus(card, "Sent you a request. Open Connections to answer.");
+          }
+        }
+
         list.appendChild(card);
       });
     }
 
     async function load(term) {
       show("Loading...", "#1e3a8a");
+
+      const linkRes = await db.from("connections").select("id, from_id, to_id, status");
+      links = linkRes.data || [];
 
       let query = db
         .from("profiles")
@@ -130,6 +192,7 @@
         window.location.href = "login.html";
         return;
       }
+      me = data.session.user.id;
       load("");
     }
 
