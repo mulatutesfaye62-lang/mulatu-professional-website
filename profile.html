@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile - MULATU PROFESSIONAL WEBSITE</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .auth-box { max-width: 480px; margin: 30px auto; padding: 24px; background: #fff; border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    .auth-box h1 { color: #1e3a8a; margin-bottom: 16px; text-align: center; }
+    .auth-box label { display: block; margin: 12px 0 6px; font-weight: 600; }
+    .auth-box input, .auth-box textarea { box-sizing: border-box; width: 100%; padding: 14px; font-size: 16px; font-family: inherit; border: 1px solid #cbd5e1; border-radius: 10px; }
+    .auth-box input[readonly] { background: #f1f5f9; color: #475569; }
+    .auth-box button { width: 100%; margin-top: 20px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: #1d4ed8; border: none; border-radius: 10px; cursor: pointer; }
+    .auth-box button:disabled { opacity: 0.6; }
+    #message { margin-top: 14px; text-align: center; }
+    .auth-link { margin-top: 16px; text-align: center; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="brand" href="index.html">MULATU <span>PROFESSIONAL</span> WEBSITE</a>
+  </header>
+
+  <main>
+    <div class="auth-box">
+      <h1>My Profile</h1>
+
+      <form id="profileForm" hidden>
+        <label for="username">Username</label>
+        <input id="username" type="text" readonly>
+
+        <label for="email">Email</label>
+        <input id="email" type="text" readonly>
+
+        <label for="fullName">Full name</label>
+        <input id="fullName" type="text" maxlength="80" autocomplete="name">
+
+        <label for="university">University</label>
+        <input id="university" type="text" maxlength="100">
+
+        <label for="year">Year (for example 1, 2, 3)</label>
+        <input id="year" type="number" min="1" max="8" inputmode="numeric">
+
+        <label for="zone">Zone</label>
+        <input id="zone" type="text" maxlength="100">
+
+        <label for="skills">Skills (separate with commas)</label>
+        <textarea id="skills" rows="3" maxlength="300"></textarea>
+
+        <label for="contact">Contact (phone or Telegram)</label>
+        <input id="contact" type="text" maxlength="100">
+
+        <button id="saveBtn" type="submit">Save profile</button>
+      </form>
+
+      <p id="message" role="status">Loading...</p>
+      <p class="auth-link"><a href="index.html">Home</a> &nbsp;|&nbsp; <a href="login.html">Login page</a></p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script>
+    const form = document.getElementById("profileForm");
+    const message = document.getElementById("message");
+    const saveBtn = document.getElementById("saveBtn");
+    let currentUser = null;
+
+    function show(text, color) {
+      message.textContent = text;
+      message.style.color = color;
+    }
+
+    function val(id) {
+      const v = document.getElementById(id).value.trim();
+      return v === "" ? null : v;
+    }
+
+    function fill(p) {
+      document.getElementById("username").value = p.username || "";
+      document.getElementById("email").value = p.email || currentUser.email || "";
+      document.getElementById("fullName").value = p.full_name || "";
+      document.getElementById("university").value = p.university || "";
+      document.getElementById("year").value = p.year || "";
+      document.getElementById("zone").value = p.zone || "";
+      document.getElementById("skills").value = p.skills || "";
+      document.getElementById("contact").value = p.contact || "";
+    }
+
+    async function init() {
+      const { data: sessionData } = await db.auth.getSession();
+      if (!sessionData.session) {
+        window.location.href = "login.html";
+        return;
+      }
+      currentUser = sessionData.session.user;
+
+      let { data: profile, error } = await db
+        .from("profiles")
+        .select("*")
+        .eq("id", currentUser.id)
+        .maybeSingle();
+
+      if (error) {
+        show("Could not load profile: " + error.message, "red");
+        return;
+      }
+
+      if (!profile) {
+        const meta = currentUser.user_metadata || {};
+        const base = (currentUser.email || "user").split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "");
+        const newProfile = {
+          id: currentUser.id,
+          username: meta.username || (base + "_" + currentUser.id.substring(0, 4)),
+          email: currentUser.email,
+          full_name: meta.full_name || ""
+        };
+        const res = await db.from("profiles").insert(newProfile).select().single();
+        if (res.error) {
+          show("Could not create profile: " + res.error.message, "red");
+          return;
+        }
+        profile = res.data;
+      }
+
+      fill(profile);
+      form.hidden = false;
+      show("", "black");
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      saveBtn.disabled = true;
+      show("Saving...", "#1e3a8a");
+
+      const yearValue = val("year");
+      const updates = {
+        full_name: val("fullName"),
+        university: val("university"),
+        year: yearValue === null ? null : yearValue,
+        zone: val("zone"),
+        skills: val("skills"),
+        contact: val("contact")
+      };
+
+      const { error } = await db.from("profiles").update(updates).eq("id", currentUser.id);
+
+      if (error) {
+        show("Error: " + error.message, "red");
+      } else {
+        show("Profile saved.", "green");
+      }
+      saveBtn.disabled = false;
+    });
+
+    init();
+  </script>
+</body>
+</html>
