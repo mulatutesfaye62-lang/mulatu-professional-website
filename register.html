@@ -12,6 +12,8 @@
     .auth-box input { box-sizing: border-box; width: 100%; padding: 14px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; }
     .auth-box button { width: 100%; margin-top: 20px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: #1d4ed8; border: 0; border-radius: 10px; }
     .auth-box button:disabled { opacity: 0.6; }
+    .auth-box .google-btn { color: #1f2937; background: #fff; border: 1px solid #cbd5e1; margin-top: 0; }
+    .divider { text-align: center; color: #64748b; margin: 18px 0 14px; }
     #message { margin-top: 14px; text-align: center; }
     .auth-link { margin-top: 16px; text-align: center; }
   </style>
@@ -40,6 +42,10 @@
 
         <button id="submitBtn" type="submit">Register</button>
       </form>
+
+      <p class="divider">or</p>
+      <button id="googleBtn" class="google-btn" type="button">Continue with Google</button>
+
       <p id="message" role="status"></p>
       <p class="auth-link">Already have an account? <a href="login.html">Login</a></p>
     </div>
@@ -51,6 +57,7 @@
     const form = document.getElementById("registerForm");
     const message = document.getElementById("message");
     const button = document.getElementById("submitBtn");
+    const googleBtn = document.getElementById("googleBtn");
 
     function show(text, color) {
       message.textContent = text;
@@ -97,6 +104,24 @@
       }
 
       button.disabled = false;
+    });
+
+    googleBtn.addEventListener("click", async () => {
+      googleBtn.disabled = true;
+      show("Opening Google...", "#1e3a8a");
+      try {
+        const { error } = await db.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo: window.location.origin + "/profile.html" }
+        });
+        if (error) {
+          show(error.message, "red");
+          googleBtn.disabled = false;
+        }
+      } catch (err) {
+        show("Network problem. Please try again.", "red");
+        googleBtn.disabled = false;
+      }
     });
   </script>
 </body>
