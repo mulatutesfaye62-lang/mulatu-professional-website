@@ -11,6 +11,8 @@
     .new-post { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
     .new-post label { display: block; margin: 8px 0 6px; font-weight: 600; }
     .new-post select, .new-post textarea { box-sizing: border-box; width: 100%; padding: 12px; font-size: 16px; font-family: inherit; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+    .new-post input[type="file"] { box-sizing: border-box; width: 100%; padding: 12px; font-size: 16px; border: 1px dashed #94a3b8; border-radius: 10px; background: #f8fafc; }
+    .file-note { color: #64748b; font-size: 14px; margin: 6px 0 0; }
     .new-post button { width: 100%; margin-top: 14px; padding: 14px; font-size: 17px; font-weight: 700; color: #fff; background: #1d4ed8; border: none; border-radius: 10px; cursor: pointer; }
     .new-post button:disabled { opacity: 0.6; }
     .filter-row { margin-bottom: 14px; }
@@ -19,6 +21,7 @@
     .post-type { display: inline-block; padding: 4px 10px; font-size: 14px; font-weight: 700; color: #fff; background: #1d4ed8; border-radius: 20px; }
     .post-author { margin: 8px 0 4px; color: #1e3a8a; font-weight: 700; }
     .post-text { margin: 6px 0; white-space: pre-wrap; word-wrap: break-word; }
+    .post-video { display: block; width: 100%; max-height: 420px; margin: 10px 0; border-radius: 10px; background: #000; }
     .post-time { color: #64748b; font-size: 14px; margin: 4px 0; }
     .delete-btn { margin-top: 8px; padding: 8px 14px; font-size: 14px; font-weight: 700; color: #fff; background: #dc2626; border: none; border-radius: 8px; cursor: pointer; }
     #message { text-align: center; margin: 14px 0; }
@@ -46,6 +49,10 @@
 
         <label for="postText">Your post</label>
         <textarea id="postText" rows="4" maxlength="1000" placeholder="Write here..."></textarea>
+
+        <label for="postVideo">Video (optional)</label>
+        <input id="postVideo" type="file" accept="video/*">
+        <p class="file-note">Maximum 50 MB. Formats: mp4, webm, mov, 3gp.</p>
 
         <button id="postBtn" type="button">Publish</button>
       </div>
@@ -77,10 +84,19 @@
       project: "Pirojektii (Project)"
     };
 
+    const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+    const VIDEO_TYPES = {
+      "video/mp4": "mp4",
+      "video/webm": "webm",
+      "video/quicktime": "mov",
+      "video/3gpp": "3gp"
+    };
+
     const list = document.getElementById("list");
     const message = document.getElementById("message");
     const postBtn = document.getElementById("postBtn");
     const filterType = document.getElementById("filterType");
+    const videoInput = document.getElementById("postVideo");
     let me = null;
 
     function show(text, color) {
@@ -88,11 +104,24 @@
       message.style.color = color || "black";
     }
 
-    async function removePost(id) {
-      const { error } = await db.from("posts").delete().eq("id", id);
+    function videoPathFromUrl(url) {
+      const marker = "/videos/";
+      const i = url.indexOf(marker);
+      if (i === -1) return null;
+      return decodeURIComponent(url.substring(i + marker.length).split("?")[0]);
+    }
+
+    async function removePost(post) {
+      const { error } = await db.from("posts").delete().eq("id", post.id);
       if (error) {
         show("Error: " + error.message, "red");
         return;
+      }
+      if (post.video_url) {
+        const path = videoPathFromUrl(post.video_url);
+        if (path) {
+          await db.storage.from("videos").remove([path]);
+        }
       }
       show("Post deleted.", "green");
       load();
@@ -124,6 +153,16 @@
         t.textContent = p.text;
         card.appendChild(t);
 
+        if (p.video_url) {
+          const v = document.createElement("video");
+          v.className = "post-video";
+          v.controls = true;
+          v.preload = "metadata";
+          v.setAttribute("playsinline", "");
+          v.src = p.video_url;
+          card.appendChild(v);
+        }
+
         const time = document.createElement("p");
         time.className = "post-time";
         time.textContent = new Date(p.created_at).toLocaleString();
@@ -134,7 +173,7 @@
           del.type = "button";
           del.className = "delete-btn";
           del.textContent = "Delete";
-          del.addEventListener("click", () => removePost(p.id));
+          del.addEventListener("click", () => removePost(p));
           card.appendChild(del);
         }
 
@@ -145,7 +184,7 @@
     async function load() {
       let query = db
         .from("posts")
-        .select("id, author_id, type, text, created_at")
+        .select("id, author_id, type, text, video_url, created_at")
         .order("created_at", { ascending: false })
         .limit(100);
 
@@ -175,29 +214,66 @@
     postBtn.addEventListener("click", async () => {
       const text = document.getElementById("postText").value.trim();
       const type = document.getElementById("postType").value;
+      const file = videoInput.files && videoInput.files[0];
 
       if (!text) {
         show("Please write something first.", "red");
         return;
       }
 
-      postBtn.disabled = true;
-      show("Publishing...", "#1e3a8a");
+      if (file) {
+        if (file.size > MAX_VIDEO_BYTES) {
+          show("Video is too big. Maximum is 50 MB.", "red");
+          return;
+        }
+        if (!VIDEO_TYPES[file.type]) {
+          show("Video format not allowed. Use mp4, webm, mov or 3gp.", "red");
+          return;
+        }
+      }
 
-      const { error } = await db.from("posts").insert({
+      postBtn.disabled = true;
+      let videoUrl = null;
+      let videoPath = null;
+
+      if (file) {
+        show("Uploading video... please wait and do not close this page.", "#1e3a8a");
+        videoPath = me + "/" + Date.now() + "." + VIDEO_TYPES[file.type];
+        const up = await db.storage.from("videos").upload(videoPath, file, {
+          contentType: file.type,
+          upsert: false
+        });
+        if (up.error) {
+          postBtn.disabled = false;
+          show("Video upload error: " + up.error.message, "red");
+          return;
+        }
+        videoUrl = db.storage.from("videos").getPublicUrl(videoPath).data.publicUrl;
+      } else {
+        show("Publishing...", "#1e3a8a");
+      }
+
+      const row = {
         author_id: me,
         type: type,
         text: text
-      });
+      };
+      if (videoUrl) row.video_url = videoUrl;
+
+      const { error } = await db.from("posts").insert(row);
 
       postBtn.disabled = false;
 
       if (error) {
+        if (videoPath) {
+          await db.storage.from("videos").remove([videoPath]);
+        }
         show("Error: " + error.message, "red");
         return;
       }
 
       document.getElementById("postText").value = "";
+      videoInput.value = "";
       show("Post published.", "green");
       load();
     });
